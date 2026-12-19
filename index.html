@@ -36,6 +36,11 @@ input,select,textarea{width:100%;background:var(--dark);border:2px solid var(--i
 .sil{display:flex;justify-content:center;margin:6px 0 10px}
 .c{text-align:center;margin-bottom:16px}.c b{font-size:22px}.c small{color:var(--muted);font-size:14px}
 .nav{display:flex;gap:8px;margin-top:16px}.nav button{flex:1}
+.world{position:relative;aspect-ratio:.95;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);overflow:hidden;margin-bottom:14px}
+.world>svg{position:absolute;inset:0;width:100%;height:100%}
+.house{position:absolute;top:30%;right:8%;background:none;border:0;box-shadow:none;padding:0;text-align:center;filter:drop-shadow(0 0 6px #F2B705)}
+.house span{display:block;font-size:12px;color:var(--text);text-shadow:1px 1px 0 var(--ink)}
+.hero{position:absolute;left:50%;bottom:3%;transform:translateX(-50%)}
 #st{position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:10px;font-size:12px;color:var(--muted);background:var(--ink);padding:4px 8px;display:none}
 textarea{min-height:90px}
 </style>
@@ -66,10 +71,16 @@ function bar(v,max,c,h){const n=20,f=Math.round(Math.max(0,Math.min(v,max))/max*
 function sil(c,w){return`<svg viewBox="0 0 100 200" width="${w}" height="${w*2}" style="filter:drop-shadow(3px 4px 0 #0F0D1E)"><g fill="${c}"><circle cx="50" cy="24" r="17"/><rect x="43" y="38" width="14" height="12"/><polygon points="28,50 72,50 63,112 37,112"/><polygon points="28,50 12,78 30,102 40,88"/><polygon points="72,50 88,78 70,102 60,88"/><polygon points="37,112 28,192 46,192 49,112"/><polygon points="63,112 72,192 54,192 51,112"/></g></svg>`}
 function cards(t,max){return Object.entries(STATS).map(([k,s])=>`<div class="card"><div><span style="color:${s.c}">${s.l}</span><span>${t[k]||0}</span></div>${bar(t[k]||0,max,s.c,8)}</div>`).join('')}
 function home(){const L=levelFrom(earned()),t=totals(Object.keys(S.log));
- return`<h1>KRONIKA VERONIKY</h1><div class="sil">${sil(S.profile.color,110)}</div>
+ return`<h1>KRONIKA VERONIKY</h1>
+ <div class="world"><svg viewBox="0 0 100 110" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2B705"/><stop offset=".5" stop-color="#E0574C"/><stop offset="1" stop-color="#4C3A78"/></linearGradient></defs><rect width="100" height="110" fill="url(#sk)"/><circle cx="50" cy="26" r="10" fill="#FFF3C4"/><polygon points="0,50 20,28 40,50" fill="#4C3A78"/><polygon points="30,50 55,22 80,50" fill="#3A2C63"/><polygon points="62,50 85,32 100,50" fill="#4C3A78"/><rect y="48" width="100" height="62" fill="#6FB65F"/><path d="M50,48 C42,62 62,74 46,90 C34,102 56,106 50,110" stroke="#79C9CC" stroke-width="7" fill="none"/></svg>
+ <button class="house" data-a="go" data-v="lib" aria-label="Knihovna"><svg viewBox="0 0 24 24" width="38" height="38"><polygon points="2,11 12,2 22,11" fill="#B8453A"/><rect x="5" y="11" width="14" height="11" fill="#F4ECD8"/><rect x="10" y="15" width="4" height="7" fill="#4C3A78"/></svg><span>Knihovna</span></button>
+ <div class="hero">${sil(S.profile.color,62)}</div></div>
  <div class="c"><b>LV.${L.lv}</b>${bar(L.into,L.need,'#F2B705',12)}<small>${L.into}/${L.need} XP · ${points()} bodů</small></div>
  <div class="grid">${cards(t,Math.max(1,...Object.values(t)))}</div>
  <div class="nav"><button class="gold" data-a="go" data-v="day">Dnes</button><button data-a="go" data-v="backup">Záloha</button></div>`}
+function lib(){return`<button class="ghost" data-a="go" data-v="home">← HOME</button><h2>KNIHOVNA</h2>
+ <div class="panel"><b>Čtení</b><br><small style="color:var(--muted)">Knihy, čas čtení, hodnocení a poznámky. Brzy.</small></div>
+ <div class="panel"><b>Učení</b><br><small style="color:var(--muted)">Checklist, pomodoro, kalendář testů a rostlina. Brzy.</small></div>`}
 function taskForm(){const f=form;return`<div class="panel"><input data-f="title" placeholder="— název —" value="${esc(f.title)}">
  <select data-f="stat">${Object.entries(STATS).map(([k,s])=>`<option value="${k}"${f.stat===k?' selected':''}>${s.l}</option>`).join('')}</select>
  <select data-f="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}"${+f.diff===+k?' selected':''}>${v}</option>`).join('')}</select>
@@ -82,7 +93,7 @@ function day(){const d=today(),log=S.log[d]||{},t=totals([d]);
 function backup(){return`<button class="ghost" data-a="go" data-v="home">← HOME</button><h2>ZÁLOHA DAT</h2>
  <div class="panel">Data žijí jen v tomhle zařízení. Zálohu si občas zkopíruj a pošli si ji (např. do Poznámek).<br><br><button class="gold" data-a="copy">Zkopírovat zálohu</button></div>
  <h2>OBNOVIT ZE ZÁLOHY</h2><textarea id="imp" placeholder="Vlož sem zálohu…"></textarea><button data-a="import">Obnovit</button><p style="color:var(--gold)">${esc(msg)}</p>`}
-function render(){document.getElementById('app').innerHTML=view==='home'?home():view==='day'?day():backup()}
+function render(){document.getElementById('app').innerHTML=view==='home'?home():view==='day'?day():view==='lib'?lib():backup()}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
  if(a==='go'){view=b.dataset.v;form=null;msg=''}
  else if(a==='tog'){const d=today();S.log[d]=S.log[d]||{};if(S.log[d][id])delete S.log[d][id];else{const k=S.tasks.find(x=>x.id===id);S.log[d][id]={stat:k.stat,pts:k.diff}}save()}
