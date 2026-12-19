@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kronika">
+<meta name="theme-color" content="#151327">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Kronika</title>
+<style>
+:root{--bg:#151327;--sky:#241F44;--panel:#2A2350;--dark:#1C1836;--ink:#0F0D1E;--text:#F4ECD8;--muted:#A79CD1;--gold:#F2B705;--sage:#6FB65F;--rose:#E0574C}
+*{box-sizing:border-box}
+html,body{margin:0;background:linear-gradient(180deg,var(--bg),var(--sky));min-height:100%;color:var(--text);font:18px ui-monospace,"Courier New",monospace}
+#app{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 40px)}
+h1{font-size:12px;letter-spacing:2px;color:var(--gold);margin:0 0 16px}
+h2{font-size:11px;letter-spacing:1px;color:var(--muted);margin:18px 0 8px}
+button,input,select{font:inherit;color:var(--text);border-radius:0}
+button{border:2px solid var(--ink);background:var(--panel);padding:10px 14px;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+button.gold{background:var(--gold);color:var(--ink);font-weight:700}
+button.ghost{background:none;border:0;box-shadow:none;padding:4px 8px;color:var(--muted)}
+input,select,textarea{width:100%;background:var(--dark);border:2px solid var(--ink);padding:10px;margin-bottom:8px;color:var(--text);font:inherit}
+.panel{background:var(--panel);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;background:var(--panel);border:2px solid var(--ink);padding:10px 12px;margin-bottom:6px}
+.row .t{flex:1}.row small{display:block;font-size:13px}
+.chk{width:26px;height:26px;border:2px solid var(--muted);background:none;box-shadow:none;padding:0;font-size:16px;line-height:1}
+.chk.on{background:var(--sage);border-color:var(--ink);color:var(--ink)}
+.done .t{text-decoration:line-through;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--dark);border:2px solid var(--ink);padding:8px 10px}
+.card div{display:flex;justify-content:space-between;font-size:15px;margin-bottom:5px}
+.bar{display:flex;gap:1px}.bar i{flex:1;background:var(--dark);border:1px solid var(--ink)}
+.sil{display:flex;justify-content:center;margin:6px 0 10px}
+.c{text-align:center;margin-bottom:16px}.c b{font-size:22px}.c small{color:var(--muted);font-size:14px}
+.nav{display:flex;gap:8px;margin-top:16px}.nav button{flex:1}
+#st{position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:10px;font-size:12px;color:var(--muted);background:var(--ink);padding:4px 8px;display:none}
+textarea{min-height:90px}
+</style>
+</head>
+<body>
+<div id="st"></div>
+<div id="app"></div>
+<script>
+const KEY='kronika.v1';
+const STATS={sila:{l:'Síla',c:'#E0574C'},intelekt:{l:'Intelekt',c:'#3FC1C9'},kouzlo:{l:'Kouzlo',c:'#8D6FE0'},vule:{l:'Vůle',c:'#6FB65F'}};
+const DIFF={1:'Nízká',3:'Střední',5:'Vysoká'};
+const defaults=()=>({v:1,profile:{color:'#E85D9E',spent:0},tasks:[
+ {id:'t1',title:'Vypít 1,5 l vody',stat:'vule',diff:1},
+ {id:'t2',title:'Spánek 8 hodin',stat:'vule',diff:3},
+ {id:'t3',title:'20 minut učení',stat:'intelekt',diff:3}],log:{}});
+function load(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):defaults()}catch(e){return defaults()}}
+let S=load(),view='home',form=null,msg='';
+function save(){let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){ok=false}flash(ok?'✓ uloženo':'⚠ neukládá se')}
+function flash(t){const s=document.getElementById('st');s.textContent=t;s.style.display='block';clearTimeout(flash.t);flash.t=setTimeout(()=>s.style.display='none',1500)}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function totals(keys){const t={sila:0,intelekt:0,kouzlo:0,vule:0};keys.forEach(k=>Object.values(S.log[k]||{}).forEach(e=>{t[e.stat]=(t[e.stat]||0)+e.pts}));return t}
+const earned=()=>Object.values(totals(Object.keys(S.log))).reduce((a,b)=>a+b,0);
+const points=()=>earned()-S.profile.spent;
+const need=l=>20+l*12;
+function levelFrom(xp){let lv=1;while(xp>=need(lv)){xp-=need(lv);lv++}return{lv,into:xp,need:need(lv)}}
+function bar(v,max,c,h){const n=20,f=Math.round(Math.max(0,Math.min(v,max))/max*n);return`<div class="bar" style="height:${h}px">${Array.from({length:n},(_,i)=>`<i style="${i<f?'background:'+c:''}"></i>`).join('')}</div>`}
+function sil(c,w){return`<svg viewBox="0 0 100 200" width="${w}" height="${w*2}" style="filter:drop-shadow(3px 4px 0 #0F0D1E)"><g fill="${c}"><circle cx="50" cy="24" r="17"/><rect x="43" y="38" width="14" height="12"/><polygon points="28,50 72,50 63,112 37,112"/><polygon points="28,50 12,78 30,102 40,88"/><polygon points="72,50 88,78 70,102 60,88"/><polygon points="37,112 28,192 46,192 49,112"/><polygon points="63,112 72,192 54,192 51,112"/></g></svg>`}
+function cards(t,max){return Object.entries(STATS).map(([k,s])=>`<div class="card"><div><span style="color:${s.c}">${s.l}</span><span>${t[k]||0}</span></div>${bar(t[k]||0,max,s.c,8)}</div>`).join('')}
+function home(){const L=levelFrom(earned()),t=totals(Object.keys(S.log));
+ return`<h1>KRONIKA VERONIKY</h1><div class="sil">${sil(S.profile.color,110)}</div>
+ <div class="c"><b>LV.${L.lv}</b>${bar(L.into,L.need,'#F2B705',12)}<small>${L.into}/${L.need} XP · ${points()} bodů</small></div>
+ <div class="grid">${cards(t,Math.max(1,...Object.values(t)))}</div>
+ <div class="nav"><button class="gold" data-a="go" data-v="day">Dnes</button><button data-a="go" data-v="backup">Záloha</button></div>`}
+function taskForm(){const f=form;return`<div class="panel"><input data-f="title" placeholder="— název —" value="${esc(f.title)}">
+ <select data-f="stat">${Object.entries(STATS).map(([k,s])=>`<option value="${k}"${f.stat===k?' selected':''}>${s.l}</option>`).join('')}</select>
+ <select data-f="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}"${+f.diff===+k?' selected':''}>${v}</option>`).join('')}</select>
+ <div class="nav" style="margin-top:4px"><button class="gold" data-a="saveTask">Uložit</button><button data-a="cancel">Zrušit</button></div></div>`}
+function day(){const d=today(),log=S.log[d]||{},t=totals([d]);
+ return`<button class="ghost" data-a="go" data-v="home">← HOME</button><h2>DNEŠNÍ ÚKOLY</h2>
+ ${S.tasks.map(k=>{const on=!!log[k.id];return`<div class="row${on?' done':''}"><button class="chk${on?' on':''}" data-a="tog" data-id="${k.id}">${on?'✓':''}</button><div class="t">${esc(k.title)}<small style="color:${STATS[k.stat].c}">${STATS[k.stat].l} · +${k.diff}</small></div><button class="ghost" data-a="edit" data-id="${k.id}">✎</button><button class="ghost" data-a="del" data-id="${k.id}">✕</button></div>`}).join('')}
+ ${form?taskForm():`<button data-a="new">+ Přidat úkol</button>`}
+ <h2>BODY ZA DNEŠEK</h2><div class="grid">${cards(t,Math.max(1,...Object.values(t)))}</div>`}
+function backup(){return`<button class="ghost" data-a="go" data-v="home">← HOME</button><h2>ZÁLOHA DAT</h2>
+ <div class="panel">Data žijí jen v tomhle zařízení. Zálohu si občas zkopíruj a pošli si ji (např. do Poznámek).<br><br><button class="gold" data-a="copy">Zkopírovat zálohu</button></div>
+ <h2>OBNOVIT ZE ZÁLOHY</h2><textarea id="imp" placeholder="Vlož sem zálohu…"></textarea><button data-a="import">Obnovit</button><p style="color:var(--gold)">${esc(msg)}</p>`}
+function render(){document.getElementById('app').innerHTML=view==='home'?home():view==='day'?day():backup()}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+ if(a==='go'){view=b.dataset.v;form=null;msg=''}
+ else if(a==='tog'){const d=today();S.log[d]=S.log[d]||{};if(S.log[d][id])delete S.log[d][id];else{const k=S.tasks.find(x=>x.id===id);S.log[d][id]={stat:k.stat,pts:k.diff}}save()}
+ else if(a==='new'){form={title:'',stat:'vule',diff:1}}
+ else if(a==='edit'){const k=S.tasks.find(x=>x.id===id);form={id,title:k.title,stat:k.stat,diff:k.diff}}
+ else if(a==='cancel'){form=null}
+ else if(a==='saveTask'){if(!form.title.trim())return;const o={title:form.title.trim(),stat:form.stat,diff:+form.diff};
+  if(form.id)Object.assign(S.tasks.find(x=>x.id===form.id),o);else S.tasks.push({id:'t'+Date.now(),...o});form=null;save()}
+ else if(a==='del'){if(confirm('Smazat úkol? Už získané body zůstanou.')){S.tasks=S.tasks.filter(x=>x.id!==id);save()}}
+ else if(a==='copy'){try{await navigator.clipboard.writeText(JSON.stringify(S));msg='Zkopírováno.'}catch(x){msg='Kopírování selhalo, zkus to znovu.'}}
+ else if(a==='import'){try{const o=JSON.parse(document.getElementById('imp').value);if(!o||!o.tasks||!o.log||!o.profile)throw 0;if(!confirm('Přepsat současná data zálohou?'))return;S=o;save();msg='Obnoveno.'}catch(x){msg='Záloha není platná.'}}
+ render()});
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&form)form[f]=e.target.value});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+render();
+</script>
+</body>
+</html>
