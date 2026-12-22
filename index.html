@@ -49,73 +49,151 @@ textarea{min-height:90px}
 .door{position:absolute;background:none;border:0;box-shadow:none;padding:0}
 .door span{position:absolute;left:50%;bottom:-4px;transform:translate(-50%,100%);font-size:13px;color:var(--text);background:var(--ink);padding:1px 6px;white-space:nowrap}
 img{image-rendering:-moz-crisp-edges;image-rendering:crisp-edges;image-rendering:pixelated}
+.dn{display:flex;align-items:center;justify-content:space-between;margin:8px 0}.dn b{font-size:22px}
+.m{color:var(--muted);font-size:16px}.lock{opacity:.55}
+.hm{display:flex;flex-wrap:wrap;gap:2px;margin-top:8px}.hm i{width:11px;height:11px;border:1px solid var(--ink);cursor:pointer}
+.nav2{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.big{font-size:46px;text-align:center;margin:6px 0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.wk{display:flex;gap:4px;align-items:flex-end;height:96px;margin-bottom:14px}.wk>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:14px;height:100%}
+.wk b{display:flex;flex-direction:column-reverse;border:2px solid var(--ink);background:var(--dark)}.wk b i{display:block}
+small{display:block;color:var(--muted);font-size:15px}
+button:disabled{opacity:.4;cursor:default}.sm{padding:6px 10px;font-size:16px}
 </style>
 </head>
 <body>
 <div id="st"></div>
 <div id="app"></div>
 <script>
-const KEY='kronika.v1';
+const KEY='kronika.v1',YEAR=2027;
 const STATS={sila:{l:'Síla',c:'#E27D60'},intelekt:{l:'Intelekt',c:'#6FB3C8'},kouzlo:{l:'Kouzlo',c:'#B58BDB'},vule:{l:'Vůle',c:'#8DBF6A'}};
 const DIFF={1:'Nízká',3:'Střední',5:'Vysoká'};
-const defaults=()=>({v:1,profile:{color:'#E85D9E',spent:0},tasks:[
- {id:'t1',title:'Vypít 1,5 l vody',stat:'vule',diff:1},
- {id:'t2',title:'Spánek 8 hodin',stat:'vule',diff:3},
- {id:'t3',title:'20 minut učení',stat:'intelekt',diff:3}],log:{}});
-function load(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):defaults()}catch(e){return defaults()}}
-let S=load(),view='home',form=null,msg='';
-const ASSETS={};['world','hero','house'].forEach(n=>{const i=new Image();i.onload=()=>{ASSETS[n]=1;render()};i.src='assets/'+n+'.png'});
-function save(){let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){ok=false}flash(ok?'✓ uloženo':'⚠ neukládá se')}
-function flash(t){const s=document.getElementById('st');s.textContent=t;s.style.display='block';clearTimeout(flash.t);flash.t=setTimeout(()=>s.style.display='none',1500)}
+const MON=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
+const CH=['Nováček','Učednice','Průzkumnice','Řemeslnice','Pěstitelka','Cestovatelka','Strážkyně','Mistryně','Moudrá','Vůdkyně','Mágyně','Nejlepší verze'];
+const DN=['Po','Út','St','Čt','Pá','So','Ne'];
+const goal=m=>90+m*14;
+const defaults=()=>({v:2,profile:{color:'#E85D9E',spent:0},tasks:[{id:'t1',title:'Vypít 1,5 l vody',stat:'vule',diff:1},{id:'t2',title:'Spánek 8 hodin',stat:'vule',diff:3},{id:'t3',title:'20 minut učení',stat:'intelekt',diff:3}],log:{},locks:[{id:'l1',title:'Xbox večer',cost:25,done:0},{id:'l2',title:'Scroll na Instagramu',cost:15,done:0}],books:[],study:{tasks:[],tests:[],min:0},notes:{}});
+function load(){try{const r=localStorage.getItem(KEY);if(!r)return defaults();const o=JSON.parse(r),d=defaults();for(const k in d)if(o[k]===undefined)o[k]=d[k];o.v=2;o.profile.spent=o.profile.spent||0;return o}catch(e){return defaults()}}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ds(new Date());
+const parse=s=>{const p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ds(d)};
+const fmt=s=>+s.slice(8)+'. '+(+s.slice(5,7))+'.';
+const weekStart=s=>addDays(s,-((parse(s).getDay()+6)%7));
+const editable=s=>{const n=new Date();return s<=today()&&s>=ds(new Date(n.getFullYear(),n.getMonth()-1,1))};
+let S=load(),view='home',form=null,msg='',sel=today(),ltab='read',timer=null;
+const ASSETS={};['world','hero'].forEach(n=>{const i=new Image();i.onload=()=>{ASSETS[n]=1;render()};i.src='assets/'+n+'.png'});
+function save(){let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){ok=false}flash(ok?'✓ uloženo':'⚠ neukládá se')}
+function flash(t){const s=document.getElementById('st');if(!s)return;s.textContent=t;s.style.display='block';clearTimeout(flash.t);flash.t=setTimeout(()=>s.style.display='none',1500)}
 function totals(keys){const t={sila:0,intelekt:0,kouzlo:0,vule:0};keys.forEach(k=>Object.values(S.log[k]||{}).forEach(e=>{t[e.stat]=(t[e.stat]||0)+e.pts}));return t}
-const earned=()=>Object.values(totals(Object.keys(S.log))).reduce((a,b)=>a+b,0);
+const dayPts=k=>Object.values(S.log[k]||{}).reduce((a,e)=>a+e.pts,0);
+const earned=()=>Object.keys(S.log).reduce((a,k)=>a+dayPts(k),0);
 const points=()=>earned()-S.profile.spent;
 const need=l=>20+l*12;
 function levelFrom(xp){let lv=1;while(xp>=need(lv)){xp-=need(lv);lv++}return{lv,into:xp,need:need(lv)}}
+function addLog(stat,pts){const d=today();S.log[d]=S.log[d]||{};S.log[d]['x'+Date.now()]={stat,pts}}
+function streak(){let c=0,k=today();if(!dayPts(k))k=addDays(k,-1);while(dayPts(k)>0){c++;k=addDays(k,-1)}return c}
+const heat=p=>p>=8?'#F2B84B':p>=4?'#D98F5B':p>0?'#8C5A44':'#3A2330';
 function bar(v,max,c,h){const n=20,f=Math.round(Math.max(0,Math.min(v,max))/max*n);return`<div class="bar" style="height:${h}px">${Array.from({length:n},(_,i)=>`<i style="${i<f?'background:'+c:''}"></i>`).join('')}</div>`}
-function sil(c,w){return`<svg viewBox="0 0 100 200" width="${w}" height="${w*2}" style="filter:drop-shadow(3px 4px 0 #4A3358)"><g fill="${c}"><circle cx="50" cy="24" r="17"/><rect x="43" y="38" width="14" height="12"/><polygon points="28,50 72,50 63,112 37,112"/><polygon points="28,50 12,78 30,102 40,88"/><polygon points="72,50 88,78 70,102 60,88"/><polygon points="37,112 28,192 46,192 49,112"/><polygon points="63,112 72,192 54,192 51,112"/></g></svg>`}
+function sil(c,w){return`<svg viewBox="0 0 100 200" width="${w}" height="${w*2}"><g fill="${c}"><circle cx="50" cy="24" r="17"/><polygon points="28,50 72,50 63,112 37,112"/><polygon points="37,112 28,192 46,192 49,112"/><polygon points="63,112 72,192 54,192 51,112"/></g></svg>`}
 function cards(t,max){return Object.entries(STATS).map(([k,s])=>`<div class="card"><div><span style="color:${s.c}">${s.l}</span><span>${t[k]||0}</span></div>${bar(t[k]||0,max,s.c,8)}</div>`).join('')}
+const back='<button class="ghost" data-a="go" data-v="home">← HOME</button>';
 function home(){const L=levelFrom(earned()),t=totals(Object.keys(S.log));
  return`<h1>KRONIKA VERONIKY</h1>
- <div class="world">${ASSETS.world?`<img class="bg" src="assets/world.png" alt="">`:`<svg viewBox="0 0 100 110" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9A0"/><stop offset=".5" stop-color="#F5A9A0"/><stop offset="1" stop-color="#9C86C9"/></linearGradient></defs><rect width="100" height="110" fill="url(#sk)"/><circle cx="50" cy="26" r="10" fill="#FFF3C4"/><polygon points="0,50 20,28 40,50" fill="#9C86C9"/><polygon points="30,50 55,22 80,50" fill="#8573B5"/><polygon points="62,50 85,32 100,50" fill="#9C86C9"/><rect y="48" width="100" height="62" fill="#9CCB8A"/><path d="M50,48 C42,62 62,74 46,90 C34,102 56,106 50,110" stroke="#A9DDE0" stroke-width="7" fill="none"/></svg>`}
+ <div class="world">${ASSETS.world?'<img class="bg" src="assets/world.png" alt="">':'<svg viewBox="0 0 100 110" preserveAspectRatio="xMidYMid slice"><rect width="100" height="110" fill="#C97F4E"/><rect width="100" height="30" fill="#E7C9A0"/></svg>'}
  <button class="door" style="left:69.6%;top:5.1%;width:17%;height:21.2%" data-a="go" data-v="lib" aria-label="Knihovna"><span>Knihovna</span></button>
  <button class="door" style="left:8.9%;top:5.1%;width:17%;height:21.2%" data-a="soon" aria-label="Zahrada"><span>Zahrada</span></button>
- <div class="hero">${ASSETS.hero?`<img src="assets/hero.png" alt="">`:sil(S.profile.color,62)}</div></div>
+ <div class="hero">${ASSETS.hero?'<img src="assets/hero.png" alt="">':sil(S.profile.color,62)}</div></div>
  <div class="c"><b>LV.${L.lv}</b>${bar(L.into,L.need,'#F2B84B',12)}<small>${L.into}/${L.need} XP · ${points()} bodů</small></div>
  <div class="grid">${cards(t,Math.max(1,...Object.values(t)))}</div>
- <div class="nav"><button class="gold" data-a="go" data-v="day">Dnes</button><button data-a="go" data-v="backup">Záloha</button></div>`}
-function lib(){return`<button class="ghost" data-a="go" data-v="home">← HOME</button><h2>KNIHOVNA</h2>
- <div class="panel"><b>Čtení</b><br><small style="color:var(--muted)">Knihy, čas čtení, hodnocení a poznámky. Brzy.</small></div>
- <div class="panel"><b>Učení</b><br><small style="color:var(--muted)">Checklist, pomodoro, kalendář testů a rostlina. Brzy.</small></div>`}
+ <div class="nav2"><button class="gold" data-a="go" data-v="day">Dnes</button><button data-a="go" data-v="week">Týden</button><button data-a="go" data-v="kron">Kronika</button><button data-a="go" data-v="rew">Odměny</button><button data-a="go" data-v="backup">Záloha</button></div>`}
 function taskForm(){const f=form;return`<div class="panel"><input data-f="title" placeholder="— název —" value="${esc(f.title)}">
  <select data-f="stat">${Object.entries(STATS).map(([k,s])=>`<option value="${k}"${f.stat===k?' selected':''}>${s.l}</option>`).join('')}</select>
  <select data-f="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}"${+f.diff===+k?' selected':''}>${v}</option>`).join('')}</select>
- <div class="nav" style="margin-top:4px"><button class="gold" data-a="saveTask">Uložit</button><button data-a="cancel">Zrušit</button></div></div>`}
-function day(){const d=today(),log=S.log[d]||{},t=totals([d]);
- return`<button class="ghost" data-a="go" data-v="home">← HOME</button><h2>DNEŠNÍ ÚKOLY</h2>
- ${S.tasks.map(k=>{const on=!!log[k.id];return`<div class="row${on?' done':''}"><button class="chk${on?' on':''}" data-a="tog" data-id="${k.id}">${on?'✓':''}</button><div class="t">${esc(k.title)}<small style="color:${STATS[k.stat].c}">${STATS[k.stat].l} · +${k.diff}</small></div><button class="ghost" data-a="edit" data-id="${k.id}">✎</button><button class="ghost" data-a="del" data-id="${k.id}">✕</button></div>`}).join('')}
+ <div class="nav"><button class="gold" data-a="saveTask">Uložit</button><button data-a="cancel">Zrušit</button></div></div>`}
+function day(){const log=S.log[sel]||{},t=totals([sel]),ed=editable(sel);
+ return`${back}<div class="dn"><button class="sm" data-a="dd" data-n="-1">◀</button><b>${sel===today()?'DNES':fmt(sel)}</b><button class="sm" data-a="dd" data-n="1"${sel>=today()?' disabled':''}>▶</button></div>
+ ${ed?'':'<p class="m">Tenhle den je už uzavřený.</p>'}
+ ${S.tasks.map(k=>{const on=!!log[k.id];return`<div class="row${on?' done':''}"><button class="chk${on?' on':''}" data-a="tog" data-id="${k.id}"${ed?'':' disabled'}>${on?'✓':''}</button><div class="t">${esc(k.title)}<small style="color:${STATS[k.stat].c}">${STATS[k.stat].l} · +${k.diff}</small></div><button class="ghost" data-a="edit" data-id="${k.id}">✎</button><button class="ghost" data-a="del" data-id="${k.id}">✕</button></div>`}).join('')}
  ${form?taskForm():`<button data-a="new">+ Přidat úkol</button>`}
- <h2>BODY ZA DNEŠEK</h2><div class="grid">${cards(t,Math.max(1,...Object.values(t)))}</div>`}
-function backup(){return`<button class="ghost" data-a="go" data-v="home">← HOME</button><h2>ZÁLOHA DAT</h2>
+ <h2>BODY ZA DEN</h2><div class="grid">${cards(t,Math.max(1,...Object.values(t)))}</div>`}
+function week(){const ws=weekStart(today()),keys=Array.from({length:7},(_,i)=>addDays(ws,i)),tt=totals(keys),mx=Math.max(1,...keys.map(dayPts)),top=Object.entries(tt).sort((a,b)=>b[1]-a[1])[0];
+ return`${back}<h2>TENTO TÝDEN</h2><div class="wk">${keys.map((k,i)=>{const t=totals([k]),h=Math.round(dayPts(k)/mx*70);return`<div><b style="height:${h}px">${Object.entries(STATS).map(([s,m])=>t[s]?`<i style="flex:${t[s]};background:${m.c}"></i>`:'').join('')}</b><span style="${k===today()?'color:var(--gold)':''}">${DN[i]}</span></div>`}).join('')}</div>
+ <div class="grid3"><div class="card"><div><span>XP</span><span>${keys.reduce((a,k)=>a+dayPts(k),0)}</span></div></div><div class="card"><div><span>Série</span><span>${streak()}</span></div></div><div class="card"><div><span>Top</span><span>${top[1]?STATS[top[0]].l:'—'}</span></div></div></div>
+ <h2>PODÍL STATŮ</h2><div class="grid">${cards(tt,Math.max(1,...Object.values(tt)))}</div>
+ <h2>TÝDENNÍ RITUÁL</h2><textarea id="wn" placeholder="Co se povedlo? Co bys udělala jinak?">${esc(S.notes[ws]||'')}</textarea>`}
+function kron(){let h=`${back}<h2>KRONIKA ${YEAR}</h2>`;
+ for(let m=0;m<12;m++){const open=today()>=ds(new Date(YEAR,m,1)),n=new Date(YEAR,m+1,0).getDate(),keys=Array.from({length:n},(_,i)=>ds(new Date(YEAR,m,i+1))),xp=keys.reduce((a,k)=>a+dayPts(k),0),g=goal(m);
+  h+=`<div class="panel${open?'':' lock'}"><b>${MON[m]} · ${CH[m]}</b>`+(open?`<small>${xp}/${g} XP${xp>=g?' ★ splněno':''}</small>${bar(xp,g,'#F2B84B',8)}<div class="hm">${keys.map(k=>`<i data-a="goday" data-d="${k}" style="background:${heat(dayPts(k))}"></i>`).join('')}</div>`:`<small>Odemkne se 1. ${m+1}. ${YEAR}</small>`)+'</div>'}
+ return h+'<p class="m">Měsíc jde doplňovat zpětně do konce následujícího měsíce. Klepni na čtvereček dne.</p>'}
+function lib(){return`${back}<h2>KNIHOVNA</h2><div class="nav" style="margin:0 0 12px"><button class="${ltab==='read'?'gold':''}" data-a="lt" data-v="read">Čtení</button><button class="${ltab==='study'?'gold':''}" data-a="lt" data-v="study">Učení</button></div>${ltab==='read'?read():study()}`}
+function read(){const Y=String(new Date().getFullYear()),n=S.books.filter(b=>b.done&&b.done.slice(0,4)===Y).length;
+ return`<div class="panel"><b>Přečteno v ${Y}: ${n}</b></div>
+ ${S.books.map(b=>`<div class="panel"><b>${esc(b.title)}</b>${b.done?' ✓':''}<small>${b.min} min · ${b.rating?'★'.repeat(b.rating):'bez hodnocení'}</small>${b.note?`<small>${esc(b.note)}</small>`:''}<div class="nav" style="margin-top:6px"><button class="sm" data-a="bmin" data-id="${b.id}">+ čas</button><button class="sm" data-a="brate" data-id="${b.id}">★</button><button class="sm" data-a="bnote" data-id="${b.id}">✎</button><button class="sm" data-a="bdone" data-id="${b.id}">${b.done?'Znovu':'Hotovo'}</button><button class="ghost" data-a="bdel" data-id="${b.id}">✕</button></div></div>`).join('')}
+ <input id="bk" placeholder="— název knihy —"><button class="gold" data-a="badd">+ Přidat knihu</button>`}
+function clock(){const l=Math.max(0,timer.end-Date.now());return pad(Math.floor(l/60000))+':'+pad(Math.floor(l%60000/1000))}
+function plantStage(){const m=S.study.min;return m>=600?4:m>=300?3:m>=120?2:m>=30?1:0}
+function plant(st){const r=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;let o=r(4,12,8,4,'#C9675A')+r(4,12,8,1,'#6B3F26');
+ if(st>=1)o+=r(7,9,1,3,'#4E9A52')+r(6,8,1,1,'#7BC67A')+r(8,8,1,1,'#7BC67A');
+ if(st>=2)o+=r(7,6,1,3,'#4E9A52')+r(5,7,2,1,'#7BC67A')+r(8,7,2,1,'#7BC67A');
+ if(st>=3)o+=r(5,4,6,3,'#4E9A52')+r(6,3,4,1,'#7BC67A');
+ if(st>=4)o+=r(5,2,1,1,'#F49AC1')+r(10,3,1,1,'#F49AC1')+r(7,1,2,1,'#F49AC1')+r(8,5,1,1,'#F2B84B');
+ return`<svg viewBox="0 0 16 16" width="96" height="96" shape-rendering="crispEdges" style="display:block;margin:8px auto">${o}</svg>`}
+function study(){const st=plantStage(),tests=[...S.study.tests].sort((a,b)=>a.date<b.date?-1:1);
+ return`<div class="panel"><b>Pomodoro</b><div class="big" id="tm">${timer?clock():'25:00'}</div><small style="text-align:center">${timer?(timer.mode==='f'?'Fokus':'Pauza'):'Připraveno'}</small><div class="nav" style="margin-top:8px"><button class="gold" data-a="tf">Fokus 25</button><button data-a="tb">Pauza 5</button><button data-a="tx">Stop</button></div></div>
+ <div class="panel"><b>Rostlina</b>${plant(st)}<small style="text-align:center">${S.study.min} min učení · stupeň ${st+1}/5</small></div>
+ <h2>ÚKOLY K UČENÍ</h2>${S.study.tasks.map(k=>`<div class="row${k.done?' done':''}"><button class="chk${k.done?' on':''}" data-a="stog" data-id="${k.id}">${k.done?'✓':''}</button><div class="t">${esc(k.title)}</div><button class="ghost" data-a="sdel" data-id="${k.id}">✕</button></div>`).join('')}
+ <input id="sk" placeholder="— úkol —"><button data-a="sadd">+ Přidat úkol</button>
+ <h2>KALENDÁŘ TESTŮ</h2>${tests.map(k=>{const dl=Math.round((parse(k.date)-parse(today()))/864e5);return`<div class="row"><div class="t">${esc(k.title)}<small>${fmt(k.date)} · ${dl<0?'proběhl':dl===0?'dnes':'za '+dl+' dní'}</small></div><button class="ghost" data-a="tdel" data-id="${k.id}">✕</button></div>`}).join('')}
+ <input id="tt" placeholder="— test —"><input id="td" type="date"><button data-a="tadd">+ Přidat test</button>`}
+function rew(){return`${back}<h2>ODMĚNY</h2><div class="panel"><b>${points()} bodů k utracení</b></div>
+ ${S.locks.map(l=>`<div class="row${l.done?' done':''}"><div class="t">${esc(l.title)}<small>${l.cost} bodů${l.done?' · odemčeno':''}</small></div>${l.done?'':`<button class="sm" data-a="runl" data-id="${l.id}">Odemknout</button>`}<button class="ghost" data-a="rdel" data-id="${l.id}">✕</button></div>`).join('')}
+ <input id="rt" placeholder="— co si zamykáš —"><input id="rc" type="number" placeholder="cena v bodech"><button class="gold" data-a="radd">+ Přidat odměnu</button>`}
+function backup(){return`${back}<h2>ZÁLOHA DAT</h2>
  <div class="panel">Data žijí jen v tomhle zařízení. Zálohu si občas zkopíruj a pošli si ji (např. do Poznámek).<br><br><button class="gold" data-a="copy">Zkopírovat zálohu</button></div>
  <h2>OBNOVIT ZE ZÁLOHY</h2><textarea id="imp" placeholder="Vlož sem zálohu…"></textarea><button data-a="import">Obnovit</button><p style="color:var(--gold)">${esc(msg)}</p>`}
-function render(){document.getElementById('app').innerHTML=view==='home'?home():view==='day'?day():view==='lib'?lib():backup()}
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
- if(a==='go'){view=b.dataset.v;form=null;msg=''}
- else if(a==='tog'){const d=today();S.log[d]=S.log[d]||{};if(S.log[d][id])delete S.log[d][id];else{const k=S.tasks.find(x=>x.id===id);S.log[d][id]={stat:k.stat,pts:k.diff}}save()}
+const VIEWS={home,day,week,kron,lib,rew,backup};
+function render(){document.getElementById('app').innerHTML=(VIEWS[view]||home)()}
+function finish(){if(!timer)return;if(timer.mode==='f'){S.study.min+=25;addLog('intelekt',2);save();flash('Fokus hotový, +2 Intelekt')}else flash('Pauza skončila');timer=null;render()}
+setInterval(()=>{if(!timer)return;if(timer.end-Date.now()<=0)finish();else{const e=document.getElementById('tm');if(e)e.textContent=clock()}},1000);
+const val=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const D=b.dataset,a=D.a,id=D.id;
+ const bk=()=>S.books.find(x=>x.id===id);
+ if(a==='go'){view=D.v;form=null;msg='';if(view==='day')sel=today()}
+ else if(a==='dd'){sel=addDays(sel,+D.n);if(sel>today())sel=today()}
+ else if(a==='goday'){if(D.d>today()||!editable(D.d)){flash('Uzavřeno');return}sel=D.d;view='day'}
+ else if(a==='tog'){if(!editable(sel))return;const L=S.log[sel]=S.log[sel]||{};if(L[id])delete L[id];else{const k=S.tasks.find(x=>x.id===id);L[id]={stat:k.stat,pts:k.diff}}save()}
  else if(a==='new'){form={title:'',stat:'vule',diff:1}}
  else if(a==='edit'){const k=S.tasks.find(x=>x.id===id);form={id,title:k.title,stat:k.stat,diff:k.diff}}
- else if(a==='soon'){flash('Brzy')}
  else if(a==='cancel'){form=null}
- else if(a==='saveTask'){if(!form.title.trim())return;const o={title:form.title.trim(),stat:form.stat,diff:+form.diff};
-  if(form.id)Object.assign(S.tasks.find(x=>x.id===form.id),o);else S.tasks.push({id:'t'+Date.now(),...o});form=null;save()}
+ else if(a==='saveTask'){if(!form.title.trim())return;const o={title:form.title.trim(),stat:form.stat,diff:+form.diff};if(form.id)Object.assign(S.tasks.find(x=>x.id===form.id),o);else S.tasks.push({id:'t'+Date.now(),...o});form=null;save()}
  else if(a==='del'){if(confirm('Smazat úkol? Už získané body zůstanou.')){S.tasks=S.tasks.filter(x=>x.id!==id);save()}}
+ else if(a==='soon'){flash('Brzy');return}
+ else if(a==='lt'){ltab=D.v}
+ else if(a==='badd'){const t=val('bk');if(!t)return;S.books.push({id:'b'+Date.now(),title:t,min:0,rating:0,note:'',done:''});save()}
+ else if(a==='bmin'){const m=parseInt(prompt('Kolik minut jsi četla?'),10);if(m>0){bk().min+=m;addLog('kouzlo',Math.max(1,Math.round(m/15)));save()}}
+ else if(a==='brate'){const r=parseInt(prompt('Hodnocení 1 až 5'),10);if(r>=1&&r<=5){bk().rating=r;save()}}
+ else if(a==='bnote'){const n=prompt('Poznámka',bk().note||'');if(n!==null){bk().note=n;save()}}
+ else if(a==='bdone'){const k=bk();k.done=k.done?'':today();save()}
+ else if(a==='bdel'){if(confirm('Smazat knihu?')){S.books=S.books.filter(x=>x.id!==id);save()}}
+ else if(a==='tf'){timer={end:Date.now()+25*60000,mode:'f'}}
+ else if(a==='tb'){timer={end:Date.now()+5*60000,mode:'b'}}
+ else if(a==='tx'){timer=null}
+ else if(a==='sadd'){const t=val('sk');if(!t)return;S.study.tasks.push({id:'s'+Date.now(),title:t,done:0});save()}
+ else if(a==='stog'){const k=S.study.tasks.find(x=>x.id===id);k.done=k.done?0:1;save()}
+ else if(a==='sdel'){S.study.tasks=S.study.tasks.filter(x=>x.id!==id);save()}
+ else if(a==='tadd'){const t=val('tt'),d=val('td');if(!t||!d)return;S.study.tests.push({id:'e'+Date.now(),title:t,date:d});save()}
+ else if(a==='tdel'){S.study.tests=S.study.tests.filter(x=>x.id!==id);save()}
+ else if(a==='radd'){const t=val('rt'),c=parseInt(val('rc'),10);if(!t||!(c>0))return;S.locks.push({id:'l'+Date.now(),title:t,cost:c,done:0});save()}
+ else if(a==='runl'){const l=S.locks.find(x=>x.id===id);if(points()>=l.cost){S.profile.spent+=l.cost;l.done=1;save()}else{flash('Málo bodů');return}}
+ else if(a==='rdel'){S.locks=S.locks.filter(x=>x.id!==id);save()}
  else if(a==='copy'){try{await navigator.clipboard.writeText(JSON.stringify(S));msg='Zkopírováno.'}catch(x){msg='Kopírování selhalo, zkus to znovu.'}}
- else if(a==='import'){try{const o=JSON.parse(document.getElementById('imp').value);if(!o||!o.tasks||!o.log||!o.profile)throw 0;if(!confirm('Přepsat současná data zálohou?'))return;S=o;save();msg='Obnoveno.'}catch(x){msg='Záloha není platná.'}}
+ else if(a==='import'){try{const o=JSON.parse(document.getElementById('imp').value);if(!o||!o.tasks||!o.log||!o.profile)throw 0;if(!confirm('Přepsat současná data zálohou?'))return;S=Object.assign(defaults(),o);S.v=2;save();msg='Obnoveno.'}catch(x){msg='Záloha není platná.'}}
  render()});
 document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&form)form[f]=e.target.value});
+document.addEventListener('change',e=>{if(e.target.id==='wn'){S.notes[weekStart(today())]=e.target.value;save()}});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();
