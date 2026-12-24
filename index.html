@@ -74,6 +74,9 @@ button:disabled{opacity:.4;cursor:default}.sm{padding:6px 10px;font-size:16px}
 #bg{position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,#0b1638 0%,#101e4a 60%,#1a1f52 100%);image-rendering:pixelated}
 .panel,.row,.card{background:rgba(15,26,60,.88)}
 h1,h2,.m,.dn b,.c{text-shadow:0 1px 0 var(--ink)}
+.letter{position:absolute;left:44%;top:36%;z-index:3;background:none;border:0;box-shadow:none;padding:0;filter:drop-shadow(0 0 6px #FFD36E);animation:hop 1.2s steps(2) infinite}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+p{line-height:1.45}
 </style>
 </head>
 <body>
@@ -89,7 +92,7 @@ const MON=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Sr
 const CH=['Nováček','Učednice','Průzkumnice','Řemeslnice','Pěstitelka','Cestovatelka','Strážkyně','Mistryně','Moudrá','Vůdkyně','Mágyně','Nejlepší verze'];
 const DN=['Po','Út','St','Čt','Pá','So','Ne'];
 const goal=m=>90+m*14;
-const defaults=()=>({v:2,profile:{color:'#E85D9E',spent:0},tasks:[{id:'t1',title:'Vypít 1,5 l vody',stat:'vule',diff:1},{id:'t2',title:'Spánek 8 hodin',stat:'vule',diff:3},{id:'t3',title:'20 minut učení',stat:'intelekt',diff:3}],log:{},locks:[{id:'l1',title:'Xbox večer',cost:25,done:0},{id:'l2',title:'Scroll na Instagramu',cost:15,done:0}],books:[],study:{tasks:[],tests:[],min:0},notes:{}});
+const defaults=()=>({v:2,profile:{color:'#E85D9E',spent:0},tasks:[{id:'t1',title:'Vypít 1,5 l vody',stat:'vule',diff:1},{id:'t2',title:'Spánek 8 hodin',stat:'vule',diff:3},{id:'t3',title:'20 minut učení',stat:'intelekt',diff:3}],log:{},locks:[{id:'l1',title:'Xbox večer',cost:25,done:0},{id:'l2',title:'Scroll na Instagramu',cost:15,done:0}],books:[],study:{tasks:[],tests:[],min:0},notes:{},story:{opened:{},quests:{}}});
 function load(){try{const r=localStorage.getItem(KEY);if(!r)return defaults();const o=JSON.parse(r),d=defaults();for(const k in d)if(o[k]===undefined)o[k]=d[k];o.v=2;o.profile.spent=o.profile.spent||0;return o}catch(e){return defaults()}}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -101,7 +104,23 @@ const fmt=s=>+s.slice(8)+'. '+(+s.slice(5,7))+'.';
 const weekStart=s=>addDays(s,-((parse(s).getDay()+6)%7));
 const editable=s=>{const n=new Date();return s<=today()&&s>=ds(new Date(n.getFullYear(),n.getMonth()-1,1))};
 const bi=new Image();bi.onload=()=>{const b=document.getElementById('bg');if(b){b.style.backgroundImage='linear-gradient(rgba(5,11,34,.35),rgba(5,11,34,.72)),url(assets/bg.png)';b.style.backgroundSize='cover';b.style.backgroundPosition='center bottom'}};bi.src='assets/bg.png';
-let S=load(),view='home',form=null,msg='',sel=today(),ltab='read',timer=null;
+const LT=[["Prolog",null,"Tvůj dům čekal dlouho. Jsem sova z věže a nosím zprávy, které nikdo jiný neslyší. Na stole leží prázdná kniha. Říkají jí Kronika. Píše se jen rukou, která něco udělá. Začni něčím malým.","Napiš jednu větu, kterou jsi ještě nikdy nenapsala","kouzlo",2],
+["Nováček",0,"Kniha se otevřela a první stránka je prázdná. Prý je to dobré znamení: začátek nikdy nevypadá jako začátek. Večer jsem viděla světlo v Knihovně. Nikdo tam nebyl.","Čti 15 minut kdekoliv","kouzlo",3],
+["Učednice",1,"Našla jsem klíč zapadlý za polštář. Nesedí do žádných dveří, které znám. Zatím.","Udělej jednu věc, kterou odkládáš","vule",3],
+["Průzkumnice",2,"Dveře do Zahrady se zavrzaly. Slyšela jsem, že tam něco roste, i když to nikdo nezalévá.","Jdi ven na 20 minut","sila",3],
+["Řemeslnice",3,"Na stole ležel nedokončený předmět. Prý ho začala předchozí majitelka. Dodělej ho, nebo vymysli, čím se stane.","Tvoř 20 minut","kouzlo",3],
+["Pěstitelka",4,"Zahrada ti něco šeptá. Rostlina v rohu pokoje přerostla hrnek a směřuje k oknu, jako by něco hledala.","Uč se 25 minut bez telefonu","intelekt",3],
+["Cestovatelka",5,"Nesu mapu s dírou uprostřed. Chybí na ní místo, kam jsi ještě nešla.","Vyzkoušej nové místo nebo novou trasu","sila",3],
+["Strážkyně",6,"Nad domem svítí hvězda, která tam dřív nebyla. Prý hlídá čas. Dej na svůj pozor.","Jeden večer bez scrollování","vule",4],
+["Mistryně",7,"Kniha má víc stránek, než by měla. Něco ji píše i bez tebe, a ten rukopis se mi zdá povědomý.","Nauč se něco nového a vysvětli to někomu","intelekt",4],
+["Moudrá",8,"Ve věži jsem našla staré dopisy. Podepsané tvým jménem, ale rukopisem z budoucnosti.","Napiš dopis sobě za rok","kouzlo",4],
+["Vůdkyně",9,"Dveře, které jsi dosud nezkusila, jsou otevřené. Někdo za nimi čeká a trpělivě mlčí.","Udělej první krok k něčemu velkému","vule",5],
+["Mágyně",10,"Poslední stránky se píšou samy a jsou jiné, než jsem čekala. Blíží se konec cesty.","Dokonči jeden den všech návyků","vule",5],
+["Nejlepší verze",11,"Na konci cesty stojí někdo, koho znáš. Pozná tě podle toho, co jsi za rok udělala. Otevři poslední stránku.","Napiš, co jsi za rok změnila","kouzlo",5]];
+const LET=LT.map((x,i)=>({id:'L'+i,m:x[1],title:x[0],date:x[1]===null?'2000-01-01':ds(new Date(YEAR,x[1],1)),text:x[2],task:{t:x[3],s:x[4],p:x[5]}}));
+const isOpen=l=>today()>=l.date;
+const unread=()=>LET.filter(l=>isOpen(l)&&!S.story.opened[l.id]).length;
+let S=load(),view='home',form=null,msg='',sel=today(),ltab='read',timer=null,lsel=null;
 const ASSETS={};['world','hero'].forEach(n=>{const i=new Image();i.onload=()=>{ASSETS[n]=1;render()};i.src='assets/'+n+'.png'});
 function save(){let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){ok=false}flash(ok?'✓ uloženo':'⚠ neukládá se')}
 function flash(t){const s=document.getElementById('st');if(!s)return;s.textContent=t;s.style.display='block';clearTimeout(flash.t);flash.t=setTimeout(()=>s.style.display='none',1500)}
@@ -123,10 +142,10 @@ function home(){const L=levelFrom(earned()),t=totals(Object.keys(S.log));
  <div class="world">${ASSETS.world?'<img class="bg" src="assets/world.png" alt="">':'<svg viewBox="0 0 100 110" preserveAspectRatio="xMidYMid slice"><rect width="100" height="110" fill="#C97F4E"/><rect width="100" height="30" fill="#E7C9A0"/></svg>'}
  <button class="door" style="left:69.6%;top:5.1%;width:17%;height:21.2%" data-a="go" data-v="lib" aria-label="Knihovna"><span>Knihovna</span></button>
  <button class="door" style="left:8.9%;top:5.1%;width:17%;height:21.2%" data-a="soon" aria-label="Zahrada"><span>Zahrada</span></button>
- ${[12,30,48,66,80,90].map((x,i)=>`<i class="sp" style="left:${x}%;top:${20+i*11}%;animation-delay:${i*.6}s"></i>`).join('')}<div class="hero">${ASSETS.hero?'<img src="assets/hero.png" alt="">':sil(S.profile.color,62)}</div></div>
+ ${[12,30,48,66,80,90].map((x,i)=>`<i class="sp" style="left:${x}%;top:${20+i*11}%;animation-delay:${i*.6}s"></i>`).join('')}${unread()?'<button class="letter" data-a="go" data-v="story" aria-label="Dopis"><svg viewBox="0 0 14 10" width="34" height="24" shape-rendering="crispEdges"><rect width="14" height="10" fill="#F4ECD8"/><polygon points="0,0 7,6 14,0 14,1 7,7 0,1" fill="#8A5A3C"/><rect x="6" y="5" width="2" height="2" fill="#E27D60"/></svg></button>':''}<div class="hero">${ASSETS.hero?'<img src="assets/hero.png" alt="">':sil(S.profile.color,62)}</div></div>
  <div class="c"><b>LV.${L.lv}</b>${bar(L.into,L.need,'#FFD36E',12)}<small>${L.into}/${L.need} XP · ${points()} bodů</small></div>
  <div class="grid">${cards(t,Math.max(1,...Object.values(t)))}</div>
- <div class="nav2"><button class="gold" data-a="go" data-v="day">Dnes</button><button data-a="go" data-v="week">Týden</button><button data-a="go" data-v="kron">Kronika</button><button data-a="go" data-v="rew">Odměny</button><button data-a="go" data-v="backup">Záloha</button></div>`}
+ <div class="nav2"><button class="gold" data-a="go" data-v="day">Dnes</button><button data-a="go" data-v="week">Týden</button><button data-a="go" data-v="kron">Kronika</button><button data-a="go" data-v="story">Dopisy${unread()?' ('+unread()+')':''}</button><button data-a="go" data-v="rew">Odměny</button><button data-a="go" data-v="backup">Záloha</button></div>`}
 function taskForm(){const f=form;return`<div class="panel"><input data-f="title" placeholder="— název —" value="${esc(f.title)}">
  <select data-f="stat">${Object.entries(STATS).map(([k,s])=>`<option value="${k}"${f.stat===k?' selected':''}>${s.l}</option>`).join('')}</select>
  <select data-f="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}"${+f.diff===+k?' selected':''}>${v}</option>`).join('')}</select>
@@ -134,6 +153,7 @@ function taskForm(){const f=form;return`<div class="panel"><input data-f="title"
 function day(){const log=S.log[sel]||{},t=totals([sel]),ed=editable(sel);
  return`${back}<div class="dn"><button class="sm" data-a="dd" data-n="-1">◀</button><b>${sel===today()?'DNES':fmt(sel)}</b><button class="sm" data-a="dd" data-n="1"${sel>=today()?' disabled':''}>▶</button></div>
  ${ed?'':'<p class="m">Tenhle den je už uzavřený.</p>'}
+ ${LET.filter(l=>S.story.quests[l.id]==='acc').map(l=>`<div class="row"><button class="chk" data-a="qdone" data-id="${l.id}"${ed?'':' disabled'}></button><div class="t">✉ ${esc(l.task.t)}<small style="color:${STATS[l.task.s].c}">${STATS[l.task.s].l} · +${l.task.p} · od sovy</small></div></div>`).join('')}
  ${S.tasks.map(k=>{const on=!!log[k.id];return`<div class="row${on?' done':''}"><button class="chk${on?' on':''}" data-a="tog" data-id="${k.id}"${ed?'':' disabled'}>${on?'✓':''}</button><div class="t">${esc(k.title)}<small style="color:${STATS[k.stat].c}">${STATS[k.stat].l} · +${k.diff}</small></div><button class="ghost" data-a="edit" data-id="${k.id}">✎</button><button class="ghost" data-a="del" data-id="${k.id}">✕</button></div>`}).join('')}
  ${form?taskForm():`<button data-a="new">+ Přidat úkol</button>`}
  <h2>BODY ZA DEN</h2><div class="grid">${cards(t,Math.max(1,...Object.values(t)))}</div>`}
@@ -172,14 +192,19 @@ function rew(){return`${back}<h2>ODMĚNY</h2><div class="panel"><b>${points()} b
 function backup(){return`${back}<h2>ZÁLOHA DAT</h2>
  <div class="panel">Data žijí jen v tomhle zařízení. Zálohu si občas zkopíruj a pošli si ji (např. do Poznámek).<br><br><button class="gold" data-a="copy">Zkopírovat zálohu</button></div>
  <h2>OBNOVIT ZE ZÁLOHY</h2><textarea id="imp" placeholder="Vlož sem zálohu…"></textarea><button data-a="import">Obnovit</button><p style="color:var(--gold)">${esc(msg)}</p>`}
-const VIEWS={home,day,week,kron,lib,rew,backup};
+function owl(){const r=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;return`<svg viewBox="0 0 16 16" width="64" height="64" shape-rendering="crispEdges" style="display:block;margin:0 auto 8px">${r(4,4,8,9,'#8A5A3C')+r(4,2,2,2,'#8A5A3C')+r(10,2,2,2,'#8A5A3C')+r(5,10,6,3,'#D8B48A')+r(5,6,2,2,'#FFF')+r(9,6,2,2,'#FFF')+r(6,7,1,1,'#050B22')+r(10,7,1,1,'#050B22')+r(7,8,2,2,'#FFD36E')+r(5,13,2,1,'#FFD36E')+r(9,13,2,1,'#FFD36E')}</svg>`}
+function story(){if(lsel){const l=LET.find(x=>x.id===lsel),q=S.story.quests[l.id];
+ return`<button class="ghost" data-a="lback">← DOPISY</button><div class="panel">${owl()}<b>${esc(l.title)}</b><p>${esc(l.text)}</p><small style="text-align:right">— Sova Šero</small></div>
+ <div class="panel"><b>Mini-úkol</b><small>${esc(l.task.t)} · ${STATS[l.task.s].l} +${l.task.p}</small>${q?`<small style="color:var(--gold)">${q==='done'?'Splněno ★':'Přijato, najdeš ho ve dni'}</small>`:`<button class="gold" data-a="qacc" data-id="${l.id}" style="margin-top:8px">Přijmout úkol</button>`}</div>`}
+ return`${back}<h2>DOPISY OD SOVY</h2>`+LET.map(l=>{const o=isOpen(l),rd=S.story.opened[l.id];return`<div class="panel${o?'':' lock'}"${o?` data-a="lopen" data-id="${l.id}" style="cursor:pointer"`:''}><b>${o?(rd?'':'✉ ')+esc(l.title):'Zapečetěno'}</b><small>${o?(rd?'přečteno':'nový dopis'):'Odemkne se 1. '+(l.m+1)+'. '+YEAR}</small></div>`}).join('')}
+const VIEWS={home,day,week,kron,lib,rew,backup,story};
 function render(){document.getElementById('app').innerHTML=(VIEWS[view]||home)()}
 function finish(){if(!timer)return;if(timer.mode==='f'){S.study.min+=25;addLog('intelekt',2);save();flash('Fokus hotový, +2 Intelekt')}else flash('Pauza skončila');timer=null;render()}
 setInterval(()=>{if(!timer)return;if(timer.end-Date.now()<=0)finish();else{const e=document.getElementById('tm');if(e)e.textContent=clock()}},1000);
 const val=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const D=b.dataset,a=D.a,id=D.id;
  const bk=()=>S.books.find(x=>x.id===id);
- if(a==='go'){view=D.v;form=null;msg='';if(view==='day')sel=today()}
+ if(a==='go'){view=D.v;form=null;msg='';if(view==='day')sel=today();lsel=null}
  else if(a==='dd'){sel=addDays(sel,+D.n);if(sel>today())sel=today()}
  else if(a==='goday'){if(D.d>today()||!editable(D.d)){flash('Uzavřeno');return}sel=D.d;view='day'}
  else if(a==='tog'){if(!editable(sel))return;const L=S.log[sel]=S.log[sel]||{};if(L[id])delete L[id];else{const k=S.tasks.find(x=>x.id===id);L[id]={stat:k.stat,pts:k.diff}}save()}
@@ -188,6 +213,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  else if(a==='cancel'){form=null}
  else if(a==='saveTask'){if(!form.title.trim())return;const o={title:form.title.trim(),stat:form.stat,diff:+form.diff};if(form.id)Object.assign(S.tasks.find(x=>x.id===form.id),o);else S.tasks.push({id:'t'+Date.now(),...o});form=null;save()}
  else if(a==='del'){if(confirm('Smazat úkol? Už získané body zůstanou.')){S.tasks=S.tasks.filter(x=>x.id!==id);save()}}
+ else if(a==='lopen'){lsel=id;S.story.opened[id]=1;save()}
+ else if(a==='lback'){lsel=null}
+ else if(a==='qacc'){S.story.quests[id]='acc';save()}
+ else if(a==='qdone'){if(!editable(sel))return;const l=LET.find(x=>x.id===id);const L=S.log[sel]=S.log[sel]||{};L['q'+id]={stat:l.task.s,pts:l.task.p};S.story.quests[id]='done';save();flash('+'+l.task.p+' '+STATS[l.task.s].l)}
  else if(a==='soon'){flash('Brzy');return}
  else if(a==='lt'){ltab=D.v}
  else if(a==='badd'){const t=val('bk');if(!t)return;S.books.push({id:'b'+Date.now(),title:t,min:0,rating:0,note:'',done:''});save()}
