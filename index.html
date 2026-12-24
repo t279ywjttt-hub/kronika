@@ -15,9 +15,9 @@
 @font-face{font-family:"Pixelify Sans";src:url(fonts/PixelifySans.ttf);font-weight:400 700}
 :root{--bg:#0b1638;--sky:#142250;--panel:#16244F;--dark:#0F1A3C;--ink:#050B22;--text:#EAF0FF;--muted:#9BA8D6;--gold:#FFD36E;--sage:#7ED6A5;--rose:#FF9E8A}
 *{box-sizing:border-box}
-html,body{margin:0;background:linear-gradient(180deg,#FBD9C4 0%,#E3C9E8 55%,#C9B8E6 100%) fixed;min-height:100%;color:var(--text);font:19px "Pixelify Sans",ui-monospace,monospace;-webkit-font-smoothing:none}
+html,body{margin:0;background:#0b1638;min-height:100%;color:var(--text);font:19px "Pixelify Sans",ui-monospace,monospace;-webkit-font-smoothing:none}
 #app{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 40px)}
-h1{font-size:15px;letter-spacing:2px;color:var(--ink);margin:0 0 16px}
+h1{font-size:15px;letter-spacing:2px;color:var(--gold);text-shadow:2px 2px 0 var(--ink);margin:0 0 16px}
 h2{font-size:14px;letter-spacing:1px;color:var(--muted);margin:18px 0 8px}
 button,input,select{font:inherit;color:var(--text);border-radius:0}
 button{border:2px solid var(--ink);background:var(--panel);padding:10px 14px;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
@@ -71,9 +71,13 @@ button:disabled{opacity:.4;cursor:default}.sm{padding:6px 10px;font-size:16px}
 #app>*{animation:rise .35s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+#bg{position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,#0b1638 0%,#101e4a 60%,#1a1f52 100%);image-rendering:pixelated}
+.panel,.row,.card{background:rgba(15,26,60,.88)}
+h1,h2,.m,.dn b,.c{text-shadow:0 1px 0 var(--ink)}
 </style>
 </head>
 <body>
+<div id="bg"></div>
 <div id="stars"></div>
 <div id="st"></div>
 <div id="app"></div>
@@ -96,6 +100,7 @@ const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ds(d)};
 const fmt=s=>+s.slice(8)+'. '+(+s.slice(5,7))+'.';
 const weekStart=s=>addDays(s,-((parse(s).getDay()+6)%7));
 const editable=s=>{const n=new Date();return s<=today()&&s>=ds(new Date(n.getFullYear(),n.getMonth()-1,1))};
+const bi=new Image();bi.onload=()=>{const b=document.getElementById('bg');if(b){b.style.backgroundImage='linear-gradient(rgba(5,11,34,.35),rgba(5,11,34,.72)),url(assets/bg.png)';b.style.backgroundSize='cover';b.style.backgroundPosition='center bottom'}};bi.src='assets/bg.png';
 let S=load(),view='home',form=null,msg='',sel=today(),ltab='read',timer=null;
 const ASSETS={};['world','hero'].forEach(n=>{const i=new Image();i.onload=()=>{ASSETS[n]=1;render()};i.src='assets/'+n+'.png'});
 function save(){let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){ok=false}flash(ok?'✓ uloženo':'⚠ neukládá se')}
